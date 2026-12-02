@@ -1,5 +1,8 @@
 spring:
   application:
     name: springboot-app
+  datasource:
+    url: jdbc:sqlite:./books.db
+    driver-class-name: org.sqlite.JDBC
 server:
   port: 8080

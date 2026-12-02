@@ -2,51 +2,128 @@ package com.example.demo.repository;
 
 import com.example.demo.model.Book;
 import org.springframework.stereotype.Repository;
+import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 @Repository
 public class BookRepository {
-  private final List<Book> books = new ArrayList<>();
+  private static final String URL = "jdbc:sqlite:./books.db";
 
-  // 演習問題1-1: 書籍のページ数を保持するフィールドを追加
   public BookRepository() {
-    books.add(new Book(1, "本1", "著者1", 100));
-    books.add(new Book(2, "本2", "著者2", 200));
+    try (Connection conn = DriverManager.getConnection(URL);
+        Statement stmt = conn.createStatement()) {
+      stmt.executeUpdate("CREATE TABLE IF NOT EXISTS books ("
+          + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+          + "title TEXT NOT NULL, author TEXT NOT NULL)");
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
   }
 
   public List<Book> findAll() {
-    return new ArrayList<>(books);
-  }
-
-  public Book findById(int id) {
-    return books.stream()
-        .filter(book -> book.getId() == id)
-        .findFirst()
-        .orElse(null);
-  }
-
-  public Book save(Book book) {
-    books.add(book);
-    return book;
-  }
-
-  public boolean deleteById(int id) {
-    return books.removeIf(book -> book.getId() == id);
-  }
-
-  public int nextId() {
-    return books.stream().mapToInt(Book::getId).max().orElse(0) + 1;
-  }
-
-  // 演習問題1-3：著者名で書籍を検索するメソッドを追加
-  public List<Book> findByAuthor(String author) {
-    List<Book> result = new ArrayList<>();
-    for (Book book : books) {
-      if (book.getAuthor().equalsIgnoreCase(author)) {
-        result.add(book);
+    List<Book> books = new ArrayList<>();
+    String sql = "SELECT id, title, author FROM books";
+    try (Connection conn = DriverManager.getConnection(URL);
+        Statement stmt = conn.createStatement();
+        ResultSet rs = stmt.executeQuery(sql)) {
+      while (rs.next()) {
+        books.add(new Book(rs.getInt("id"),
+            rs.getString("title"), rs.getString("author")));
       }
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
     }
-    return result;
+    return books;
+  }
+
+  public Book save(String title, String author) {
+    String sql = "INSERT INTO books (title, author) VALUES (?, ?)";
+    try (Connection conn = DriverManager.getConnection(URL);
+        PreparedStatement ps = conn.prepareStatement(sql,
+            Statement.RETURN_GENERATED_KEYS)) {
+      ps.setString(1, title);
+      ps.setString(2, author);
+      ps.executeUpdate();
+      try (ResultSet keys = ps.getGeneratedKeys()) {
+        if (keys.next()) {
+          return new Book(keys.getInt(1), title, author);
+        }
+      }
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+    return null;
+  }
+
+  // 書籍の編集
+  public boolean update(int id, String title, String author) {
+    String sql = "UPDATE books SET title = ?, author = ? WHERE id = ?";
+    try (Connection conn = DriverManager.getConnection(URL);
+        PreparedStatement ps = conn.prepareStatement(sql)) {
+      ps.setString(1, title);
+      ps.setString(2, author);
+      ps.setInt(3, id);
+      return ps.executeUpdate() > 0;
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  public Book deleteById(int id) {
+    try (Connection conn = DriverManager.getConnection(URL);
+        PreparedStatement find = conn.prepareStatement(
+            "SELECT id, title, author FROM books WHERE id = ?");
+        PreparedStatement delete = conn.prepareStatement(
+            "DELETE FROM books WHERE id = ?")) {
+      find.setInt(1, id);
+      Book book;
+      try (ResultSet rs = find.executeQuery()) {
+        if (!rs.next()) {
+          return null;
+        }
+        book = new Book(rs.getInt("id"), rs.getString("title"), rs.getString("author"));
+      }
+
+      delete.setInt(1, id);
+      return delete.executeUpdate() > 0 ? book : null;
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  // 演習問題1-1：書籍の詳細情報を取得できるエンドポイントの作成
+  public Book findById(int id) {
+    String sql = "SELECT id, title, author FROM books WHERE id = ?";
+    try (Connection conn = DriverManager.getConnection(URL);
+        PreparedStatement ps = conn.prepareStatement(sql)) {
+      ps.setInt(1, id);
+      try (ResultSet rs = ps.executeQuery()) {
+        if (rs.next()) {
+          return new Book(rs.getInt("id"), rs.getString("title"), rs.getString("author"));
+        }
+      }
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+    return null;
+  }
+
+  // 演習問題1-2：著者名で書籍を検索できるエンドポイントを作成
+  public List<Book> findByAuthor(String author) {
+    List<Book> books = new ArrayList<>();
+    String sql = "SELECT id, title, author FROM books WHERE author LIKE ?";
+    try (Connection conn = DriverManager.getConnection(URL);
+        PreparedStatement ps = conn.prepareStatement(sql)) {
+      ps.setString(1, "%" + author + "%");
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          books.add(new Book(rs.getInt("id"), rs.getString("title"), rs.getString("author")));
+        }
+      }
+    } catch (SQLException e) {
+      throw new RuntimeException(e);
+    }
+    return books;
   }
 }

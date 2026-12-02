@@ -1,8 +1,8 @@
 package com.example.demo.service;
 
 import com.example.demo.model.Book;
-import com.example.demo.repository.BookRepository;
 import com.example.demo.model.BookRequest;
+import com.example.demo.repository.BookRepository;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -19,40 +19,26 @@ public class BookService {
   }
 
   public Book addBook(BookRequest request) {
-    Book newBook = new Book(
-        bookRepository.nextId(),
-        request.getTitle(),
-        request.getAuthor(),
-        // 演習問題1-1: 書籍のページ数を保持するフィールドを追加
-        request.getPages());
-    return bookRepository.save(newBook);
+    return bookRepository.save(request.getTitle(), request.getAuthor());
   }
 
   // 書籍の編集
-  public Book updateBook(int id, BookRequest request) {
-    Book existingBook = bookRepository.findById(id);
-    if (existingBook == null) {
-      return null;
-    }
-    existingBook.setTitle(request.getTitle());
-    existingBook.setAuthor(request.getAuthor());
-    // 演習問題1-1: 書籍のページ数を保持するフィールドを追加
-    existingBook.setPages(request.getPages());
-    return existingBook;
+  public boolean updateBook(int id, BookRequest request) {
+    return bookRepository.update(id, request.getTitle(), request.getAuthor());
   }
 
   // 書籍の削除
-  public void deleteBook(int id) {
-    bookRepository.deleteById(id);
+  public Book deleteBook(int id) {
+    return bookRepository.deleteById(id);
   }
 
-  // 演習問題1-2：書籍の詳細情報を取得
+  // 演習問題1-1：書籍の詳細情報を取得できるエンドポイントの作成
   public Book getBook(int id) {
     return bookRepository.findById(id);
   }
 
-  // 演習問題1-3：著者名で書籍を検索
-  public List<Book> searchBook(String author) {
+  // 演習問題1-2：著者名で書籍を検索できるエンドポイントを作成
+  public List<Book> searchBooksByAuthor(String author) {
     return bookRepository.findByAuthor(author);
   }
 }
